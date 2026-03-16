@@ -1,10 +1,11 @@
-return {
-
+return 
+{
 	-- purple alien
 	{
 		id = 25 -- object id in the tilemap that you can interact with
 		,talks = 0 -- times you have talked to the npc
-		,text = {
+		,text =
+		{
 			{
 				"are you a freaking CHESS PAWN?!?!", "thats very cool", "whats ur name"
 				,"Chesster? Very nice.", "Wait a minute, why are you OUTSIDE of your BOX?"
@@ -16,14 +17,14 @@ return {
 	}
 
 	-- green alien
-	{
+	,{
 		id = 26
 		,talks = 0
-		,text = {
+		,text =
+		{
 			{
 				"zzzzzz...", "mmmmm... BAAAH?!", "quorble snarp...", "...", "...bogos binted?", "...zzz"
 			}
 		}
 	}
-
 }
