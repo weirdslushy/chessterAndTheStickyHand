@@ -120,6 +120,13 @@ function love.update(dt)
 			love.window.close()
 		end
 
+		if btn("r") then
+			pl.x = 500
+			pl.y = 0
+			cam.offsetX = 0
+			cam.offsetY = 0
+		end
+
 		-- move left and right :) !
 		if pl.vx ~= 0 then
 			pl.xDir = pl.vx/math.abs(pl.vx)
