@@ -8,7 +8,8 @@ return
 		{
 			{
 				"are you a freaking CHESS PAWN?!?!", "thats very cool", "whats ur name"
-				,"Chesster? Very nice.", "Wait a minute, why are you OUTSIDE of your BOX?"
+				,"Chesster?|||||||||||||||||||||||||||||| Very nice."
+				,"Wait a minute,|||||||||| why are you OUTSIDE of your BOX?"
 			}
 			,{
 				"Hey Chesster, I think you should get back to your box."
@@ -23,7 +24,8 @@ return
 		,text =
 		{
 			{
-				"zzzzzz...", "mmmmm... BAAAH?!", "quorble snarp...", "...", "...bogos binted?", "...zzz"
+				"z|z|z|z|z|z|.|.|.", "m||m||m||m||m|||||.|||||.|||||.||||||||||||||||||||||||| BAAAH?!"
+				,"quorble snarp...", "...", "...bogos binted?", ".|.|.|z|z|z|z|z|z"
 			}
 		}
 	}

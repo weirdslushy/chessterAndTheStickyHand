@@ -2,12 +2,14 @@
 function love.load()
 	love.graphics.setDefaultFilter("nearest", "nearest")
 
-	love.window.setFullscreen(true)
-	--love.window.setMode(1600,1000)
-	width = 1600
-	height = 900
+	settings = require 'settings'
 
-	canvas = love.graphics.newCanvas(width,height)
+	love.window.setFullscreen(true)
+	--love.window.setMode(1200,900)
+	canvasWidth = settings.canvasWidth
+	canvasHeight = settings.canvasHeight
+
+	canvas = love.graphics.newCanvas(canvasWidth,canvasHeight)
 
 	-- the game will update each tick. 1/60 means the game should run at 60 fps*.
 	tickLength = 1/60 --length of tick in seconds
@@ -30,12 +32,14 @@ function love.load()
 	pl.vx = 0
 	pl.vy = 0
 	pl.sprite = love.graphics.newImage('sprites/bogosbinted.png')
-	pl.spriteOffsetX = -12
-	pl.spriteOffsetY = -9
+	pl.spriteOffsetX = -8
+	pl.spriteOffsetY = -10
 	pl.grounded = false
 	pl.grappling = false
 	pl.anchorX = nil
 	pl.anchorY = nil
+	pl.dialogue = nil
+	pl.speaking = false
 
 	gravity = 1.5
 	terminalVelocity = 35
@@ -48,14 +52,19 @@ function love.load()
 	cam.offsetY = 0
 	cam.xDir = 0
 
-	stchr = love.graphics.getHeight()/height -- Screen To Canvas Height Ratio (TM)
+	stchr = love.graphics.getHeight()/canvasHeight -- Screen To Canvas Height Ratio (TM)
 	mouse = {}
 	mouse.x = love.mouse.getX()/stchr
 	mouse.y = love.mouse.getY()/stchr
 
 	love.mouse.setVisible(false)
 
+	textAmount = 0
+	pageNum = 1
+	currentText = nil
+
 	jHeld = false -- used to prevent the player from holding to jump
+	lmbHeld = false
 
 	bg = love.graphics.newImage('sprites/homebg.png')
 	tileset = love.graphics.newImage('sprites/ktiles.png')
@@ -63,6 +72,7 @@ function love.load()
 	redpng = love.graphics.newImage('sprites/red.png')
 	cursor = love.graphics.newImage('sprites/scbeta.png')
 	cursorDown = love.graphics.newImage('sprites/scbdown.png')
+	dl_box = love.graphics.newImage('sprites/dialogue-box.png')
 
 	hdx=0
 	hdy=0
@@ -75,152 +85,204 @@ function love.update(dt)
 		mouse.x = love.mouse.getX()/stchr
 		mouse.y = love.mouse.getY()/stchr
 		mouse.lmb = love.mouse.isDown(1)
+		mouse.rmb = love.mouse.isDown(2)
 
-		-- basic movement input code BEGINS
-		if pl.grappling == false then
-			if btn("a") or btn("left") then
-				if pl.vx > -pl.speed then
-					pl.vx = pl.vx - 2
+		-- movement code begins
+		if pl.speaking == false then
+			if pl.grappling == false then
+				if btn("a") or btn("left") then
+					if pl.vx > -pl.speed then
+						pl.vx = pl.vx - 2
+					end
+					if cam.offsetX > -150 and cam.vx > -10 and isColliding(pl.x, pl.y) == false and isColliding(pl.x+pl.w, pl.y) == false then
+						cam.vx = cam.vx - 1
+					end
+				elseif btn("d") or btn("right") then
+					if pl.vx < pl.speed then
+						pl.vx = pl.vx + 2
+					end
+					if cam.offsetX < 150 and cam.vx < 10 and isColliding(pl.x+pl.w, pl.y) == false and isColliding(pl.x, pl.y) == false then
+						cam.vx = cam.vx + 1
+					end
+				else
+					if pl.vx > 0 then
+						pl.vx = pl.vx - 2
+					elseif pl.vx < 0 then
+						pl.vx = pl.vx + 2
+					end
+					if cam.vx > 0 then
+						cam.vx = cam.vx - 1
+					elseif cam.vx < 0 then
+						cam.vx = cam.vx + 1
+					end
 				end
-				if cam.offsetX > -150 and cam.vx > -10 and isColliding(pl.x, pl.y) == false and isColliding(pl.x+pl.w, pl.y) == false then
-					cam.vx = cam.vx - 1
+
+				if btn("space") or btn("z") then
+					if pl.grounded and jHeld == false then
+						pl.vy = -24
+						jHeld = true
+					end
+				else
+					jHeld = false
 				end
-			elseif btn("d") or btn("right") then
-				if pl.vx < pl.speed then
-					pl.vx = pl.vx + 2
+			end
+
+			if btn("escape") then
+				love.window.close()
+			end
+
+			if btn("r") then
+				pl.x = 500
+				pl.y = 0
+				cam.offsetX = 0
+				cam.offsetY = 0
+			end
+
+			-- move left and right :) !
+			if pl.vx ~= 0 then
+				pl.xDir = pl.vx/math.abs(pl.vx)
+				for i = 1, math.abs(pl.vx) do
+					if isColliding(pl.x+pl.xDir,pl.y) then
+						pl.vx = 0
+						break
+					else
+						pl.x = pl.x + pl.xDir
+					end
 				end
-				if cam.offsetX < 150 and cam.vx < 10 and isColliding(pl.x+pl.w, pl.y) == false and isColliding(pl.x, pl.y) == false then
-					cam.vx = cam.vx + 1
+			end
+
+			if math.abs(pl.vx) < 2 and pl.grappling == false then
+				pl.vx = 0
+			end
+
+			-- Move Up And Down.
+			pl.grounded = false
+
+			if pl.vy ~= 0 then
+				pl.yDir = pl.vy/math.abs(pl.vy)
+				for i = 1, math.abs(pl.vy) do
+					if isColliding(pl.x,pl.y+pl.yDir) then
+						pl.vy = 0
+						if pl.yDir == 1 then pl.grounded = true end
+						break
+					else
+						pl.y = pl.y + pl.yDir
+					end
+				end
+			end
+
+			if cam.offsetX < -150 and cam.offsetX > -200 and cam.vx < 0 then
+				cam.vx = cam.vx + 2
+			end
+			if cam.offsetX > 150 and cam.offsetX < 200 and cam.vx > 0 then
+				cam.vx = cam.vx - 2
+			end
+			if isColliding(pl.x + pl.xDir, pl.y) and math.abs(cam.vx) > 0 then
+				cam.vx = cam.vx - 1 * pl.xDir
+			end
+
+			cam.offsetX = cam.offsetX + cam.vx
+			cam.x = math.floor(pl.x + pl.w/2 + cam.offsetX - canvasWidth/2)
+
+
+			if pl.grounded == false and pl.vy < terminalVelocity then
+				pl.vy = pl.vy + gravity
+			end
+
+			-- Move the camera vertically when the player gets too close to the edge of the screen
+			if pl.y-cam.y + pl.h > 550 then cam.y = cam.y + pl.y - cam.y - 550 + pl.h end
+			if pl.y-cam.y < 350 then cam.y = cam.y + pl.y - cam.y - 350 end
+
+			-- STICKY HAND (tm)
+			if mouse.lmb then
+				grapple()
+				if pl.grappling then
+					gravity = 0
+				end
+				if pl.anchorX ~= nil and pl.anchorY ~= nil and pl.anchorX ~= 0 and pl.anchorY ~= 0 then
+					-- hdx = hand direction x, hdy = hand direction y
+					hdx = (pl.anchorX - pl.x)/math.max(math.abs(pl.anchorX - pl.x), math.abs(pl.anchorY - pl.y))
+					hdy = (pl.anchorY - pl.y)/math.max(math.abs(pl.anchorX - pl.x), math.abs(pl.anchorY - pl.y))
+
+					-- change the x velocity
+					if hdx > 0 then
+						if pl.vx < hdx * 25 then
+							pl.vx = pl.vx + math.floor(hdx*10)/5
+						end
+					elseif hdx < 0 then
+						if pl.vx > hdx * 25 then
+							pl.vx = pl.vx + math.floor(hdx*10)/5
+						end
+					end
+
+					-- change the y velocity
+					if hdy > 0 then
+						if pl.vy < hdy * 25 then
+							pl.vy = pl.vy + math.floor(hdy*10)/5
+						end
+					elseif hdy < 0 then
+						if pl.vy > hdy * 25 then
+							pl.vy = pl.vy + math.floor(hdy*10)/5
+						end
+					end
 				end
 			else
-				if pl.vx > 0 then
-					pl.vx = pl.vx - 2
-				elseif pl.vx < 0 then
-					pl.vx = pl.vx + 2
-				end
-				if cam.vx > 0 then
-					cam.vx = cam.vx - 1
-				elseif cam.vx < 0 then
-					cam.vx = cam.vx + 1
-				end
-			end
-
-			if btn("space") or btn("z") then
-				if pl.grounded and jHeld == false then
-					pl.vy = -24
-					jHeld = true
-				end
-			else
-				jHeld = false
+				pl.grappling = false
+				anchorFound = false
+				pl.anchorX = nil
+				pl.anchorY = nil
+				gravity = 1.5
 			end
 		end
-		-- basic movement input code ENDS (finally)
+		-- movement code ends
 
-		if btn("escape") then
-			love.window.close()
+		if mouse.rmb and pl.speaking == false then
+			for i, obj in pairs(tilemap.layers[4].objects) do
+				ixp = pl.x - pl.w
+				iyp = pl.y - pl.h
+				if ixp < obj.x + obj.width and ixp + pl.w*2 > obj.x and iyp < obj.y + obj.height and iyp + pl.h*2 > obj.y then
+					print("colliding")
+					for k,v in pairs(npcs) do
+						if v.id == obj.id then
+							pl.speaking = true
+							pl.dialogue = v
+						end
+					end
+				end
+			end
 		end
 
-		if btn("r") then
-			pl.x = 500
-			pl.y = 0
-			cam.offsetX = 0
-			cam.offsetY = 0
-		end
-
-		-- move left and right :) !
-		if pl.vx ~= 0 then
-			pl.xDir = pl.vx/math.abs(pl.vx)
-			for i = 1, math.abs(pl.vx) do
-				if isColliding(pl.x+pl.xDir,pl.y) then
-					pl.vx = 0
-					break
+		if pl.speaking then
+			currentText = pl.dialogue.text[pl.dialogue.talks+1][pageNum]
+			if textAmount < string.len(currentText) then
+				textAmount = textAmount + 1
+				if mouse.lmb and lmbHeld == false then
+					textAmount = string.len(currentText)
+				end
+			elseif mouse.lmb and lmbHeld == false then
+				if pageNum == #pl.dialogue.text[pl.dialogue.talks+1] then
+					pl.speaking = false
+					currentText = nil
+					if pl.dialogue.talks < #pl.dialogue.text - 1 then
+						pl.dialogue.talks = pl.dialogue.talks + 1
+					end
 				else
-					pl.x = pl.x + pl.xDir
+					pageNum = pageNum + 1
+					textAmount = 0
 				end
 			end
 		end
-
-		if math.abs(pl.vx) < 2 and pl.grappling == false then
-			pl.vx = 0
+		if pl.speaking == false then
+			textAmount = 0
+			pageNum = 1
 		end
 
-		-- Move Up And Down.
-		pl.grounded = false
-
-		if pl.vy ~= 0 then
-			pl.yDir = pl.vy/math.abs(pl.vy)
-			for i = 1, math.abs(pl.vy) do
-				if isColliding(pl.x,pl.y+pl.yDir) then
-					pl.vy = 0
-					if pl.yDir == 1 then pl.grounded = true end
-					break
-				else
-					pl.y = pl.y + pl.yDir
-				end
-			end
-		end
-
-		if cam.offsetX < -150 and cam.offsetX > -200 and cam.vx < 0 then
-			cam.vx = cam.vx + 2
-		end
-		if cam.offsetX > 150 and cam.offsetX < 200 and cam.vx > 0 then
-			cam.vx = cam.vx - 2
-		end
-		if isColliding(pl.x + pl.xDir, pl.y) and math.abs(cam.vx) > 0 then
-			cam.vx = cam.vx - 1 * pl.xDir
-		end
-
-		cam.offsetX = cam.offsetX + cam.vx
-		cam.x = math.floor(pl.x + pl.w/2 + cam.offsetX - width/2)
-
-
-		if pl.grounded == false and pl.vy < terminalVelocity then
-			pl.vy = pl.vy + gravity
-		end
-
-		-- Move the camera vertically when the player gets too close to the edge of the screen
-		if pl.y-cam.y + pl.h > 550 then cam.y = cam.y + pl.y - cam.y - 550 + pl.h end
-		if pl.y-cam.y < 350 then cam.y = cam.y + pl.y - cam.y - 350 end
-
-		-- STICKY HAND (tm)
+		-- make sure the lmb held code is at the bottom of update
+		-- so that you are actually able to use right click functions.
 		if mouse.lmb then
-			grapple()
-			if pl.grappling then
-				gravity = 0
-			end
-			if pl.anchorX ~= nil and pl.anchorY ~= nil and pl.anchorX ~= 0 and pl.anchorY ~= 0 then
-				-- hdx = hand direction x, hdy = hand direction y
-				hdx = (pl.anchorX - pl.x)/math.max(math.abs(pl.anchorX - pl.x), math.abs(pl.anchorY - pl.y))
-				hdy = (pl.anchorY - pl.y)/math.max(math.abs(pl.anchorX - pl.x), math.abs(pl.anchorY - pl.y))
-
-				-- change the x velocity
-				if hdx > 0 then
-					if pl.vx < hdx * 25 then
-						pl.vx = pl.vx + math.floor(hdx*10)/5
-					end
-				elseif hdx < 0 then
-					if pl.vx > hdx * 25 then
-						pl.vx = pl.vx + math.floor(hdx*10)/5
-					end
-				end
-
-				-- change the y velocity
-				if hdy > 0 then
-					if pl.vy < hdy * 25 then
-						pl.vy = pl.vy + math.floor(hdy*10)/5
-					end
-				elseif hdy < 0 then
-					if pl.vy > hdy * 25 then
-						pl.vy = pl.vy + math.floor(hdy*10)/5
-					end
-				end
-			end
+			lmbHeld = true
 		else
-			pl.grappling = false
-			anchorFound = false
-			pl.anchorX = nil
-			pl.anchorY = nil
-			gravity = 1.5
+			lmbHeld = false
 		end
 
 		--frameCounter = 0
@@ -250,17 +312,16 @@ function love.draw()
 			love.graphics.draw(cursor,mouse.x,mouse.y,0,2)
 		end
 
-		love.graphics.print("hand dir. x, y:    "..hdx..",  "..hdy)
-		if pl.anchorX ~= nil and pl.anchorY ~= nil then
-			love.graphics.print("pl.anchor x, y:    "..pl.anchorX..",  "..pl.anchorY, 0, 15)
+		if pl.speaking then
+			love.graphics.draw(dl_box,400,550)
+			love.graphics.print(string.gsub(string.sub(currentText,1,textAmount),"|",""),450,600,0,2,2)
 		end
-		--love.graphics.print(npcs[4],0,30)
 
 
 		frameCounter = 0
 	end
 
-	magic = (love.graphics.getWidth()-(width*(love.graphics.getHeight()/height)))/3
+	magic = (love.graphics.getWidth()-(canvasWidth*(love.graphics.getHeight()/canvasHeight)))/3
 	-- the magic number that centers the canvas
 	-- aka half the difference between the screen size and the size of the game window.
 
@@ -274,7 +335,7 @@ function love.draw()
 	love.graphics.setCanvas()
 
 	love.graphics.push()
-	love.graphics.scale(love.graphics.getHeight()/height)
+	love.graphics.scale(love.graphics.getHeight()/canvasHeight)
 	love.graphics.draw(canvas,magic,0)
 	love.graphics.pop()
 end
@@ -319,11 +380,11 @@ function getAngle(a,b,ogx,ogy)
 end
 
 function grapple()
-	mouseOffX = mouse.x-(pl.x-cam.x)--width/2
-	mouseOffY = mouse.y-(pl.y-cam.y)--height/2
+	mouseOffX = mouse.x-(pl.x-cam.x)
+	mouseOffY = mouse.y-(pl.y-cam.y)
 	gDirX = mouseOffX/math.max(math.abs(mouseOffX),math.abs(mouseOffY))
 	gDirY = mouseOffY/math.max(math.abs(mouseOffX),math.abs(mouseOffY))
-	for  i = 1, 999 do
+	for  i = 1, 800 do
 		if anchorFound then
 			break
   		end
