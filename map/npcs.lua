@@ -3,7 +3,7 @@ return
 	-- purple alien
 	{
 		id = 25 -- object id in the tilemap that you can interact with
-		,talks = 0 -- times you have talked to the npc
+		,talks = 0 -- times you have talked to the npc (caps at number of possible interactions - 1)
 		,text =
 		{
 			{
