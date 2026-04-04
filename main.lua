@@ -29,8 +29,8 @@ function love.load()
 	scene = "menu"
 	worldInit = false
 
-	cursor = love.graphics.newImage('sprites/scbeta.png')
-	cursorDown = love.graphics.newImage('sprites/scbdown.png')
+	cursor = love.graphics.newImage('sprites/cursor.png')
+	cursorDown = love.graphics.newImage('sprites/cursor_down.png')
 	playSprite = love.graphics.newImage('sprites/playbeta.png')
 
 	buttons = {
@@ -84,11 +84,7 @@ function love.update(dt)
 
 		-- make sure the lmb held code is at the bottom of update
 		-- so that you are actually able to use right click functions.
-		if mouse.lmb then
-			lmbHeld = true
-		else
-			lmbHeld = false
-		end
+		lmbHeld = mouse.lmb
 	end
 end
 

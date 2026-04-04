@@ -14,20 +14,35 @@ function world:load()
 	gravity = 1.5
 	terminalVelocity = 35
 
+	anim_chesster = {
+		frameWidth = 64,
+		idle = love.graphics.newImage('sprites/anim/chesster_idle.png'),
+		move = love.graphics.newImage('sprites/anim/chesster_move.png'),
+		air = love.graphics.newImage('sprites/anim/chesster_air.png'),
+		jump = love.graphics.newImage('sprites/anim/chesster_jump.png'),
+		land = love.graphics.newImage('sprites/anim/chesster_land.png'),
+		hurt = love.graphics.newImage('sprites/anim/chesster_hurt.png')
+	}
+
+	anim_hand = {
+		frameWidth = 32,
+		idle = love.graphics.newImage('sprites/anim/hand_idle.png'),
+		punch = love.graphics.newImage('sprites/anim/hand_punch.png')
+	}
+
 	pl = {}
 	pl.x = 500
 	pl.y = 100
-	pl.w = 48
-	pl.h = 58
+	pl.w = 34 --48
+	pl.h = 64 --58
 	pl.speed = 12
-	pl.xDir = 0
+	pl.xDir = 1
 	pl.yDir = 0
 	pl.vx = 0
 	pl.vy = 0
 	pl.gravity = gravity
-	pl.sprite = love.graphics.newImage('sprites/bogosbinted.png')
-	pl.spriteOffsetX = -8
-	pl.spriteOffsetY = -10
+	pl.landing = false
+	pl.sprite = {char = anim_chesster, anim = anim_chesster.idle, frame = 0, rotation = 0}
 	pl.grounded = false
 	pl.grappling = false
 	pl.grabbing = false
@@ -36,6 +51,8 @@ function world:load()
 	pl.heldEnemy = nil
 	pl.dialogue = nil
 	pl.speaking = false
+
+	stickySprite = {char = anim_hand, anim = anim_hand.idle, frame = 0, rotation = 0}
 
 	cam = {}
 	cam.x = 0
@@ -55,7 +72,7 @@ function world:load()
 	tileset = love.graphics.newImage('sprites/ktiles.png')
 	boko = love.graphics.newImage('sprites/boko.jpg')
 	redpng = love.graphics.newImage('sprites/red.png')
-	dl_box = love.graphics.newImage('sprites/dialogue-box.png')
+	dl_box = love.graphics.newImage('sprites/dialogue_box.png')
 	markerSprite = love.graphics.newImage('sprites/markerbeta.png')
 
 	hdx = 0 -- (sticky) Hand Direction X
@@ -75,6 +92,23 @@ function world:load()
 			speed = 2,
 			gravity = gravity,
 			iDir = 1, -- intended direction. left: -1,  right: 1
+			hp = 1,
+			grounded = false,
+			isGrabbed = false,
+			isHeld = false
+		},
+		{
+			type = "wine_glass",
+			sprite = boko,
+			x = 1408,
+			y = 640,
+			w = 64,
+			h = 64,
+			vx = 0,
+			vy = 0,
+			speed = 10,
+			gravity = gravity,
+			iDir = -1,
 			hp = 1,
 			grounded = false,
 			isGrabbed = false,
@@ -118,6 +152,7 @@ function world:update()
 				if pl.grounded and jHeld == false then
 					pl.vy = -24
 					jHeld = true
+					--switchAnim(pl.sprite, pl.sprite.char.air)
 				end
 			else
 				jHeld = false
@@ -125,10 +160,6 @@ function world:update()
 		end
 
 		if btn("r") then
-			--[[pl.x = 500
-			pl.y = 0
-			cam.offsetX = 0
-			cam.offsetY = 0]]
 			world:load()
 		end
 
@@ -154,7 +185,7 @@ function world:update()
 		-- Move Up And Down.
 		-- if you hit something and you are travelling down
 		-- then the game assumes you are on the ground.
-		pl.grounded = false
+		--pl.grounded = false
 
 		if pl.vy ~= 0 then
 			pl.yDir = pl.vy/math.abs(pl.vy)
@@ -162,13 +193,24 @@ function world:update()
 				if isColliding(pl.x,pl.y+pl.yDir) then
 					pl.vy = 0
 					if pl.yDir == 1 then
+						if pl.grounded == false then
+							pl.landing = true
+						end
 						pl.grounded = true
+					else
+						pl.grounded = false
+						pl.landing = false
 					end
 					break
 				else
 					pl.y = pl.y + pl.yDir
 				end
 			end
+		end
+
+		if isColliding(pl.x,pl.y+pl.yDir) == false then
+			pl.grounded = false
+			pl.landing = false
 		end
 
 		if cam.offsetX < -150 and cam.offsetX > -200 and cam.vx < 0 then
@@ -178,7 +220,7 @@ function world:update()
 			cam.vx = cam.vx - 2
 		end
 		if isColliding(pl.x + pl.xDir, pl.y) and math.abs(cam.vx) > 0 then
-			cam.vx = cam.vx - 1 * pl.xDir
+			cam.vx = cam.vx - 1 * pl.xDir 
 		end
 
 		cam.offsetX = cam.offsetX + cam.vx
@@ -195,15 +237,33 @@ function world:update()
 
 		stickyHand()
 
+		-- switch player animations
+		if pl.grounded and pl.grappling == false then
+			if pl.landing then
+				switchAnim(pl.sprite, pl.sprite.char.land)
+				if pl.sprite.frame > 1 then
+					pl.landing = false
+				end
+			elseif math.abs(pl.vx) < 2 then
+				switchAnim(pl.sprite, pl.sprite.char.idle)
+			else
+				switchAnim(pl.sprite, pl.sprite.char.move)
+			end
+		elseif isColliding(pl.x, pl.y + 1) == false or pl.grappling then
+			switchAnim(pl.sprite, pl.sprite.char.air)
+		end
+
+		-- movement code ends
+
+	elseif pl.grounded then
+		switchAnim(pl.sprite, pl.sprite.char.idle)
 	end
-	-- movement code ends
 
 	if mouse.rmb and pl.speaking == false then
 		for i, obj in pairs(tilemap.layers[4].objects) do
 			ixp = pl.x - pl.w
 			iyp = pl.y - pl.h
 			if ixp < obj.x + obj.width and ixp + pl.w*2 > obj.x and iyp < obj.y + obj.height and iyp + pl.h*2 > obj.y then
-				print("colliding")
 				for k,v in pairs(npcs) do
 					if v.id == obj.id then
 						pl.speaking = true
@@ -240,8 +300,6 @@ function world:update()
 	end
 
 	updateEnemies()
-
-	--frameCounter = 0
 end
 
 function world:draw()
@@ -252,22 +310,26 @@ function world:draw()
 	for i, enemy in pairs(enemies) do
 		if enemy.hp > 0 then
 			love.graphics.draw(enemy.sprite, enemy.x - cam.x, enemy.y - cam.y)
-			love.graphics.print(enemy.iDir)
 		end
 	end
 
-	-- player!!1!11!!1!
-	love.graphics.draw(pl.sprite, pl.x - cam.x + pl.spriteOffsetX - pl.w/2, pl.y - cam.y + pl.spriteOffsetY - pl.w/2) 
-
 	if pl.anchorX ~= nil then
 		love.graphics.line(pl.x-cam.x,pl.y-cam.y,pl.anchorX-cam.x,pl.anchorY-cam.y)
-		love.graphics.draw(redpng, pl.anchorX-cam.x-4, pl.anchorY-cam.y-4)
-	end
-
-	if pl.heldEnemy ~= nil then
+		switchAnim(stickySprite, stickySprite.char.punch)
+		animate(stickySprite, pl.anchorX - cam.x, pl.anchorY - cam.y, 1.5, 1.5, 16, 16)
+	elseif pl.heldEnemy ~= nil then
+		--switchAnim(stickySprite, stickySprite.char.punch)
+		--stickySprite.rotation = 0
 		love.graphics.line(pl.x-cam.x,pl.y-cam.y,pl.heldEnemy.x+pl.heldEnemy.w/2-cam.x,pl.heldEnemy.y+pl.heldEnemy.h/2-cam.y)
-		love.graphics.draw(redpng,pl.heldEnemy.x+pl.heldEnemy.w/2-cam.x-4,pl.heldEnemy.y+pl.heldEnemy.h/2-cam.y-4)
+		--animate(stickySprite,pl.heldEnemy.x+pl.heldEnemy.w/2-cam.x,pl.heldEnemy.y+pl.heldEnemy.h/2-cam.y,1.5,1.5,16,16)
+	else
+		switchAnim(stickySprite, stickySprite.char.idle)
+		stickySprite.rotation = ((mouse.x+cam.x)-pl.x)/math.abs((mouse.x+cam.x)-pl.x)*math.acos(-((mouse.y+cam.y)-pl.y)/math.sqrt(((mouse.x+cam.x)-pl.x)^2+((mouse.y+cam.y)-pl.y)^2))
+		animate(stickySprite, pl.x - cam.x, pl.y - cam.y, 1.5, 1.5, 16, 64)
 	end
+	
+	-- player!!1!11!!1!
+	animate(pl.sprite, pl.x - cam.x - pl.xDir * 16, pl.y - cam.y, pl.xDir, 1, pl.w/2, pl.h/2)
 
 	if pl.speaking then
 		love.graphics.draw(dl_box,400,550)
@@ -299,30 +361,6 @@ function isNpcColliding(x,y,w,h)
 		end
 	end
 	return output
-end
-
-
-function getAngle(a,b,ogx,ogy)
-	r = 0
-	if a == 0 and b == 0 then
-		return
-	end
-
-	if a == 0 and b > 0 then
-		r = 0
-	elseif a == 0 and b < 0 then
-		r = math.pi
-	elseif b == 0 and a > 0 then
-		r = math.pi/2
-	elseif b == 0 and a < 0 then
-		r = math.pi*1.5
-	elseif a>b then
-		r = math.acos(a / math.abs(b))
-	else
-		r  = math.asin(b / math.abs(a))
-	end
-	
-	return r
 end
 
 function stickyHand()
@@ -409,22 +447,22 @@ function stickyHand()
 			else
 				-- change the x velocity
 				if edx > 0 then
-					if pl.heldEnemy.vx < edx * 30 then
+					if pl.heldEnemy.vx < edx * 50 then
 						pl.heldEnemy.vx = pl.heldEnemy.vx + edx*10 --math.floor(edx*10)/2.5
 					end
 				elseif edx < 0 then
-					if pl.heldEnemy.vx > edx * 30 then
+					if pl.heldEnemy.vx > edx * 50 then
 						pl.heldEnemy.vx = pl.heldEnemy.vx + edx*10 --math.floor(edx*10)/2.5
 					end
 				end
 
 					-- change the y velocity
 				if edy > 0 then
-					if pl.heldEnemy.vy < edy * 30 then
-						pl.heldEnemy.vy = pl.heldEnemy.vy + edy*10 --math.floor(edy*10)/2.5
+					if pl.heldEnemy.vy < edy * 50 then
+						pl.heldEnemy.vy = pl.heldEnemy.vy + edy*15 --math.floor(edy*10)/2.5
 					end
 				elseif edy < 0 then
-					if pl.heldEnemy.vy > edy * 30 then
+					if pl.heldEnemy.vy > edy * 50 then
 						pl.heldEnemy.vy = pl.heldEnemy.vy + edy*10 --math.floor(edy*10)/2.5
 					end
 				end
@@ -476,16 +514,32 @@ function setGrapple()
   		end
 		ix = pl.x + gDirX*i
 		iy = pl.y + gDirY*i
-		for idx, obj in pairs(tilemap.layers[3].objects) do
-			if ix >= obj.x and ix <= obj.x + obj.width and iy >= obj.y and iy <= obj.y + obj.height then
+		--for idx, obj in pairs(tilemap.layers[3].objects) do
+			if isNpcColliding(ix, iy, 0, 0) then--ix >= obj.x and ix <= obj.x + obj.width and iy >= obj.y and iy <= obj.y + obj.height then
 				if ix - cam.x >= 0 and iy - cam.y >= 0 and ix - cam.x < canvasWidth and iy - cam.y < canvasHeight then
 					pl.grappling = true
 					anchorFound = true
 					pl.anchorX = math.floor(ix)
 					pl.anchorY = math.floor(iy)
+
+					-- change the sticky hand's rotation depending on the
+					-- direction of the face of the block it's grabbing
+					if isNpcColliding(ix-1, iy, 0, 0) and isNpcColliding(ix+1, iy, 0, 0) then
+						if isNpcColliding(ix, iy-1, 0, 0) == false then
+							stickySprite.rotation = math.pi
+						else
+							stickySprite.rotation = 0
+						end
+					elseif isNpcColliding(ix, iy-1, 0, 0) and isNpcColliding(ix, iy+1, 0, 0) then
+						if isNpcColliding(ix-1, iy, 0, 0) == false then
+							stickySprite.rotation = math.pi / 2
+						else
+							stickySprite.rotation = math.pi * 1.5
+						end
+					end
 				end
 			end
-		end
+		--end
 	end
 end
 
@@ -549,7 +603,6 @@ function updateEnemies()
 				end
 			end
 			if enemy.collided == false then
-				print("asdf")
 				enemy.iDir = enemy.iDir * -1
 			end
 		end
@@ -592,5 +645,23 @@ function updateEnemies()
 		if enemy.grounded and enemy.isGrabbed == false then
 			enemy.vx = enemy.iDir * enemy.speed
 		end
+	end
+end
+
+function animate(spr,x,y,sx,sy,ox,oy)
+	local a_width, a_height = spr.anim:getDimensions()
+	if spr.frame < a_width / spr.char.frameWidth - 1 then
+		spr.frame = spr.frame + frameCounter * 10
+	else
+		spr.frame = 0
+	end
+	local a_quad = love.graphics.newQuad(math.floor(spr.frame)*spr.char.frameWidth,0,spr.char.frameWidth,a_height,spr.anim)
+	love.graphics.draw(spr.anim,a_quad, x, y, spr.rotation, sx, sy, ox, oy)
+end
+
+function switchAnim(spr,anim)
+	if spr.anim ~= anim then
+		spr.frame = 0
+		spr.anim = anim
 	end
 end
