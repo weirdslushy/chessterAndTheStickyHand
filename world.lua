@@ -30,6 +30,13 @@ function world:load()
 		punch = love.graphics.newImage('sprites/anim/hand_punch.png')
 	}
 
+	anim_marker = {
+		frameWidth = 84,
+		move = love.graphics.newImage('sprites/anim/marker_walk.png'),
+		held = love.graphics.newImage('sprites/anim/marker_held.png'),
+		hurt = love.graphics.newImage('sprites/anim/driedmarkerdyinglikeheDESERVES.png')
+	}
+
 	pl = {}
 	pl.x = 500
 	pl.y = 100
@@ -74,6 +81,7 @@ function world:load()
 	redpng = love.graphics.newImage('sprites/red.png')
 	dl_box = love.graphics.newImage('sprites/dialogue_box.png')
 	markerSprite = love.graphics.newImage('sprites/markerbeta.png')
+	goo = love.graphics.newImage('sprites/testgoober.png')
 
 	hdx = 0 -- (sticky) Hand Direction X
 	hdy = 0 -- (sticky) Hand Direction Y
@@ -82,11 +90,11 @@ function world:load()
 	enemies = {
 		{
 			type = "marker",
-			sprite = markerSprite,
+			sprite = {char = anim_marker, anim = anim_marker.move, frame = 0, rotation = 0},
 			x = 1280,
-			y = 448,
-			w = 64,
-			h = 64,
+			y = 384,
+			w = 56,
+			h = 128,
 			vx = 0,
 			vy = 0,
 			speed = 2,
@@ -96,11 +104,45 @@ function world:load()
 			grounded = false,
 			isGrabbed = false,
 			isHeld = false
-		},
+		}--[[,
 		{
-			type = "wine_glass",
+			type = "ragdoll",
 			sprite = boko,
 			x = 1408,
+			y = 640,
+			w = 64,
+			h = 64,
+			vx = 0,
+			vy = 0,
+			speed = 0,
+			gravity = gravity,
+			iDir = -1,
+			hp = 1,
+			grounded = false,
+			isGrabbed = false,
+			isHeld = false
+		},
+		{
+			type = "ragdoll",
+			sprite = boko,
+			x = 1472,
+			y = 640,
+			w = 64,
+			h = 64,
+			vx = 0,
+			vy = 0,
+			speed = 0,
+			gravity = gravity,
+			iDir = -1,
+			hp = 1,
+			grounded = false,
+			isGrabbed = false,
+			isHeld = false
+		},
+		{
+			type = "fast",
+			sprite = goo,
+			x = 1600,
 			y = 640,
 			w = 64,
 			h = 64,
@@ -113,11 +155,15 @@ function world:load()
 			grounded = false,
 			isGrabbed = false,
 			isHeld = false
-		}
+		}]]
 	}
+
+	hels = "List of previously held enemies:"
 end
 
 function world:update()
+	--print("\n\n\n"..hels)
+
 	-- movement code begins
 	if pl.speaking == false then
 		if pl.grappling == false then
@@ -293,39 +339,60 @@ function world:update()
 				textAmount = 0
 			end
 		end
-	end
-	if pl.speaking == false then
+	else
 		textAmount = 0
 		pageNum = 1
-	end
 
-	updateEnemies()
+		updateEnemies()
+	end
 end
 
 function world:draw()
-	love.graphics.draw(bg,-1200-cam.x,-cam.y,0,3)
+	love.graphics.draw(bg,-200-cam.x*.1,-100-cam.y*.1,0,5)
 	tilemap:draw(-cam.x,-cam.y)
 	love.graphics.print("Hello World", 400 - cam.x, 300 - cam.y)
 
-	for i, enemy in pairs(enemies) do
-		if enemy.hp > 0 then
-			love.graphics.draw(enemy.sprite, enemy.x - cam.x, enemy.y - cam.y)
-		end
-	end
+	--[[
+	love.graphics.setColor(0,0,0)
+	love.graphics.rectangle("fill",0,0,256,750)
+	love.graphics.setColor(255,255,255)
+	]]
 
+	--love.graphics.print(hels, 0, 96)
+	--if btn("c") then
+		hels = "List of previously held enemies:"
+	--end
+
+	-- draw the Sticky Hand.
 	if pl.anchorX ~= nil then
 		love.graphics.line(pl.x-cam.x,pl.y-cam.y,pl.anchorX-cam.x,pl.anchorY-cam.y)
 		switchAnim(stickySprite, stickySprite.char.punch)
 		animate(stickySprite, pl.anchorX - cam.x, pl.anchorY - cam.y, 1.5, 1.5, 16, 16)
 	elseif pl.heldEnemy ~= nil then
-		--switchAnim(stickySprite, stickySprite.char.punch)
-		--stickySprite.rotation = 0
 		love.graphics.line(pl.x-cam.x,pl.y-cam.y,pl.heldEnemy.x+pl.heldEnemy.w/2-cam.x,pl.heldEnemy.y+pl.heldEnemy.h/2-cam.y)
-		--animate(stickySprite,pl.heldEnemy.x+pl.heldEnemy.w/2-cam.x,pl.heldEnemy.y+pl.heldEnemy.h/2-cam.y,1.5,1.5,16,16)
 	else
-		switchAnim(stickySprite, stickySprite.char.idle)
-		stickySprite.rotation = ((mouse.x+cam.x)-pl.x)/math.abs((mouse.x+cam.x)-pl.x)*math.acos(-((mouse.y+cam.y)-pl.y)/math.sqrt(((mouse.x+cam.x)-pl.x)^2+((mouse.y+cam.y)-pl.y)^2))
+		if pl.speaking == false then
+			switchAnim(stickySprite, stickySprite.char.idle)
+			stickySprite.rotation = ((mouse.x+cam.x)-pl.x)/math.abs((mouse.x+cam.x)-pl.x)*math.acos(-((mouse.y+cam.y)-pl.y)/math.sqrt(((mouse.x+cam.x)-pl.x)^2+((mouse.y+cam.y)-pl.y)^2))
+		end
 		animate(stickySprite, pl.x - cam.x, pl.y - cam.y, 1.5, 1.5, 16, 64)
+	end
+
+	-- enemiesss
+	for i, enemy in pairs(enemies) do
+		if enemy.x - cam.x > -1000 and enemy.x - cam.x < 2600 and enemy.y - cam.y > -1000 and enemy.y - cam.y < 1900 then
+			local esx = 1
+			if enemy.grounded then
+				esx = enemy.iDir
+			else
+				esx = enemy.xDir
+			end
+			if esx == 0 then
+				esx = 1
+			end
+			animate(enemy.sprite, enemy.x - cam.x + enemy.w/2, enemy.y - cam.y, enemy.iDir, 1, enemy.w/2, 0)
+			love.graphics.print(enemy.type.." - pos, vel: "..enemy.x..", "..enemy.y.." | "..enemy.vx..", "..enemy.vy.."\ni dir: "..enemy.iDir,0,i*16-16)
+		end
 	end
 	
 	-- player!!1!11!!1!
@@ -413,7 +480,7 @@ function stickyHand()
 			edx = xDif/math.max(math.abs(xDif), math.abs(yDif))
 			edy = yDif/math.max(math.abs(xDif), math.abs(yDif))
 
-			if pl.heldEnemy.xDir ~= nil and pl.heldEnemy.xDir ~= 0 then
+			if pl.heldEnemy.xDir ~= nil and math.abs(pl.heldEnemy.xDir) > 0 and math.abs(xDif) > 5 then
 				pl.heldEnemy.iDir = pl.heldEnemy.xDir
 			end
 
@@ -497,6 +564,8 @@ function stickyHand()
 		if pl.heldEnemy ~= nil then
 			pl.heldEnemy.isGrabbed = false
 			pl.heldEnemy.isHeld = false
+			switchAnim(pl.heldEnemy.sprite, pl.heldEnemy.sprite.char.move)
+			hels = hels.."\n<end> type:"..pl.heldEnemy.type.." | vel: "..pl.heldEnemy.vx..", "..pl.heldEnemy.vy.." | x and i dir: "..pl.heldEnemy.xDir..", "..pl.heldEnemy.iDir.."\n"
 		end
 		pl.heldEnemy = nil
 		pl.gravity = gravity
@@ -556,15 +625,19 @@ function setGrab()
 		iy = pl.y + gDirY*i
 		for idx, enemy in pairs(enemies) do
 			greaterX = ix
-			if ix >= enemy.x and ix <= enemy.x + 64 and iy >= enemy.y and iy <= enemy.y + 64 and ix - cam.x >= 0 and iy - cam.y >= 0 then
+			if ix >= enemy.x and ix <= enemy.x + enemy.w and iy >= enemy.y and iy <= enemy.y + enemy.h and ix - cam.x >= 0 and iy - cam.y >= 0 then
 				if pl.anchorX == nil and pl.anchorY == nil then
 					pl.grabbing = true
 					pl.grappling = false
 					enemyFound = true
 					enemy.isGrabbed = true
 					enemy.gravity = 0
+					switchAnim(enemy.sprite, enemy.sprite.char.held)
 					pl.anchorX = nil
 					pl.anchorY = nil
+					if pl.heldEnemy == nil then
+						hels = hels.."\n"..enemy.type.." #"..idx
+					end
 					pl.heldEnemy = enemy
 				elseif math.abs(ix - pl.x) < math.abs(pl.anchorX - pl.x) and math.abs(iy - pl.y) < math.abs(pl.anchorY - pl.y) then
 					pl.grabbing = true
@@ -572,8 +645,12 @@ function setGrab()
 					enemyFound = true
 					enemy.isGrabbed = true
 					enemy.gravity = 0
+					switchAnim(enemy.sprite, enemy.sprite.char.held)
 					pl.anchorX = nil
 					pl.anchorY = nil
+					if pl.heldEnemy == nil then
+						hels = hels.."\n"..enemy.type.." #"..idx
+					end
 					pl.heldEnemy = enemy
 				end
 			end
@@ -583,80 +660,106 @@ end
 
 function updateEnemies()
 	for i, enemy in pairs(enemies) do
-		if enemy.hp > 0 and enemy.isGrabbed == false then
-			enemy.collided = false
-			if enemy.iDir == -1 then
-				for idx, obj in pairs(tilemap.layers[3].objects) do
-					if enemy.x > obj.x and enemy.x < obj.x + obj.width and enemy.y + 64 >= obj.y and enemy.y + 64 <= obj.y + obj.height then
-						enemy.vx = -enemy.speed
-						enemy.collided = true
-						break
-					end
-				end
-			else
-				for idx, obj in pairs(tilemap.layers[3].objects) do
-					if enemy.x + 63 > obj.x and enemy.x + 63 < obj.x + obj.width and enemy.y + 64 >= obj.y and enemy.y + 64 <= obj.y + obj.height then
-						enemy.vx = enemy.speed
-						enemy.collided = true
-						break
-					end
-				end
-			end
-			if enemy.collided == false then
-				enemy.iDir = enemy.iDir * -1
-			end
+		-- cap enemy velocity at 50
+		if enemy.vx < 50 == false and enemy.vx > -50 == false then
+			enemy.vx = 0
+		end
+		if enemy.vy < 50 == false and enemy.vy > -50 == false then
+			enemy.vy = 0
+		end
+		
+		if enemy.iDir ~= enemy.iDir then
+			enemy.iDir = 1
 		end
 
-		if enemy.isHeld == false then
-			if enemy.vx ~= 0 then
-				enemy.xDir = enemy.vx/math.abs(enemy.vx)
-				for i = 1, math.abs(enemy.vx) do
-					if isNpcColliding(enemy.x+enemy.xDir,enemy.y,64,64) then
-						enemy.vx = enemy.xDir * -enemy.speed
-						enemy.iDir = enemy.iDir * -1
-						break
-					else
-						enemy.x = enemy.x + enemy.xDir
-					end
-				end
-			end
-
-			enemy.grounded = false
-
-			if enemy.vy ~= 0 then
-				enemy.yDir = enemy.vy/math.abs(enemy.vy)
-				for i = 1, math.abs(enemy.vy) do
-					if isNpcColliding(enemy.x,enemy.y+enemy.yDir,64,64) then
-						enemy.vy = 0
-						if enemy.yDir == 1 then
-							enemy.grounded = true
+		if enemy.x - cam.x > -1000 and enemy.x - cam.x < 2600 and enemy.y - cam.y > -1000 and enemy.y - cam.y < 1900 then
+			if enemy.hp > 0 and enemy.isGrabbed == false then
+				enemy.collided = false
+				if enemy.iDir == -1 then
+					for idx, obj in pairs(tilemap.layers[3].objects) do
+						if isNpcColliding(enemy.x, enemy.y + enemy.h + 1, 0, 0) then--enemy.x > obj.x and enemy.x < obj.x + obj.width and enemy.y + 64 >= obj.y and enemy.y + 64 <= obj.y + obj.height then
+							enemy.vx = -enemy.speed
+							enemy.collided = true
+							break
 						end
-						break
-					else
-						enemy.y = enemy.y + enemy.yDir
+					end
+				else
+					for idx, obj in pairs(tilemap.layers[3].objects) do
+						if isNpcColliding(enemy.x + enemy.w - 1, enemy.y + enemy.h + 1, 0, 0) then--enemy.x + 63 > obj.x and enemy.x + 63 < obj.x + obj.width and enemy.y + 64 >= obj.y and enemy.y + 64 <= obj.y + obj.height then
+							enemy.vx = enemy.speed
+							enemy.collided = true
+							break
+						end
+					end
+				end
+				if enemy.collided == false and enemy.grounded then
+					enemy.iDir = enemy.iDir * -1
+				end
+			end
+
+			if enemy.isHeld == false then
+				if enemy.vx ~= 0 then
+					enemy.xDir = enemy.vx/math.abs(enemy.vx)
+					for i = 1, math.abs(enemy.vx) do
+						if isNpcColliding(enemy.x+enemy.xDir,enemy.y,enemy.w,enemy.h) then
+							enemy.vx = enemy.xDir * -enemy.speed
+							enemy.iDir = enemy.iDir * -1
+							break
+						else
+							enemy.x = enemy.x + enemy.xDir
+						end
+					end
+				end
+
+				enemy.grounded = false
+
+				if enemy.vy ~= 0 then
+					enemy.yDir = enemy.vy/math.abs(enemy.vy)
+					for i = 1, math.abs(enemy.vy) do
+						if isNpcColliding(enemy.x,enemy.y+enemy.yDir,enemy.w,enemy.h) then
+							enemy.vy = 0
+							if enemy.yDir == 1 then
+								enemy.grounded = true
+							end
+							break
+						else
+							enemy.y = enemy.y + enemy.yDir
+						end
 					end
 				end
 			end
-		end
 
-		if enemy.grounded == false and enemy.isGrabbed == false and enemy.vy < terminalVelocity then
-			enemy.vy = enemy.vy + gravity
-		end
-		if enemy.grounded and enemy.isGrabbed == false then
-			enemy.vx = enemy.iDir * enemy.speed
+			if enemy.grounded == false and enemy.isGrabbed == false and enemy.vy < terminalVelocity then
+				enemy.vy = enemy.vy + gravity
+			end
+			if enemy.grounded and enemy.isGrabbed == false then
+				enemy.vx = enemy.iDir * enemy.speed
+			end
 		end
 	end
 end
 
 function animate(spr,x,y,sx,sy,ox,oy)
 	local a_width, a_height = spr.anim:getDimensions()
+	local ofx = ofx or 0
+	local frame_reset = false
+
 	if spr.frame < a_width / spr.char.frameWidth - 1 then
-		spr.frame = spr.frame + frameCounter * 10
+		if spr.anim == anim_chesster.move then
+			spr.frame = spr.frame + frameCounter * 15
+		else
+			spr.frame = spr.frame + frameCounter * 10
+		end
 	else
-		spr.frame = 0
+		frame_reset = true
 	end
+
 	local a_quad = love.graphics.newQuad(math.floor(spr.frame)*spr.char.frameWidth,0,spr.char.frameWidth,a_height,spr.anim)
 	love.graphics.draw(spr.anim,a_quad, x, y, spr.rotation, sx, sy, ox, oy)
+
+	if frame_reset then
+		spr.frame = 0
+	end
 end
 
 function switchAnim(spr,anim)
